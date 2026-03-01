@@ -1,0 +1,99 @@
+package com.example.realtimechat.service;
+
+import com.example.realtimechat.dto.channel.*;
+import com.example.realtimechat.exception.ApiException;
+import com.example.realtimechat.model.Channel;
+import com.example.realtimechat.model.ChannelType;
+import com.example.realtimechat.repository.CategoryRepository;
+import com.example.realtimechat.repository.ChannelRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.List;
+//xử lý logic channel trong server
+@Service
+public class ChannelService {
+
+    private final ChannelRepository channelRepository;
+    private final CategoryRepository categoryRepository;
+    private final ServerService serverService;
+
+    public ChannelService(ChannelRepository channelRepository, CategoryRepository categoryRepository, ServerService serverService) {
+        this.channelRepository = channelRepository;
+        this.categoryRepository = categoryRepository;
+        this.serverService = serverService;
+    }
+
+    public ChannelResponse create(String userId, String serverId, ChannelCreateRequest req) {
+        serverService.requireOwner(userId, serverId);
+
+        String categoryId = req.getCategoryId();
+        if (categoryId != null && !categoryId.isBlank()) {
+            categoryRepository.findByIdAndServerId(categoryId, serverId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid categoryId"));
+        } else {
+            categoryId = null;
+        }
+
+        ChannelType type = req.getType() != null ? req.getType() : ChannelType.TEXT;
+        int pos = req.getPosition() != null ? req.getPosition() : 0;
+
+        Channel ch = new Channel(serverId, categoryId, req.getName(), type, pos);
+        ch = channelRepository.save(ch);
+        return toResponse(ch);
+    }
+
+    public List<ChannelResponse> list(String userId, String serverId) {
+        serverService.requireMember(userId, serverId);
+        return channelRepository.findByServerIdOrderByPositionAsc(serverId)
+                .stream().map(this::toResponse).toList();
+    }
+
+    public ChannelResponse update(String userId, String serverId, String channelId, ChannelUpdateRequest req) {
+        serverService.requireOwner(userId, serverId);
+
+        Channel ch = channelRepository.findByIdAndServerId(channelId, serverId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Channel not found"));
+
+        String categoryId = req.getCategoryId();
+        if (categoryId != null && !categoryId.isBlank()) {
+            categoryRepository.findByIdAndServerId(categoryId, serverId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid categoryId"));
+            ch.setCategoryId(categoryId);
+        } else if (categoryId != null) {
+            // if explicitly set to blank -> detach
+            ch.setCategoryId(null);
+        }
+
+        ch.setName(req.getName());
+        if (req.getType() != null) ch.setType(req.getType());
+        if (req.getPosition() != null) ch.setPosition(req.getPosition());
+        ch.setUpdatedAt(Instant.now());
+
+        ch = channelRepository.save(ch);
+        return toResponse(ch);
+    }
+
+    public void delete(String userId, String serverId, String channelId) {
+        serverService.requireOwner(userId, serverId);
+
+        Channel ch = channelRepository.findByIdAndServerId(channelId, serverId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Channel not found"));
+
+        channelRepository.deleteById(ch.getId());
+    }
+
+    private ChannelResponse toResponse(Channel c) {
+        return new ChannelResponse(
+                c.getId(),
+                c.getServerId(),
+                c.getCategoryId(),
+                c.getName(),
+                c.getType(),
+                c.getPosition(),
+                c.getCreatedAt(),
+                c.getUpdatedAt()
+        );
+    }
+}
