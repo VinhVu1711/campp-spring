@@ -32,10 +32,12 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     @Override
     public Message<?> preSend(@NonNull Message<?> message, @NonNull MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-        if (accessor == null) return message;
+        if (accessor == null)
+            return message;
 
         StompCommand cmd = accessor.getCommand();
-        if (cmd == null) return message;
+        if (cmd == null)
+            return message;
 
         if (StompCommand.CONNECT.equals(cmd) || StompCommand.SEND.equals(cmd) || StompCommand.SUBSCRIBE.equals(cmd)) {
             String token = extractToken(accessor);
@@ -65,7 +67,8 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         // Hoặc lấy từ handshake attributes: token=xxx
-        Object handshakeToken = accessor.getSessionAttributes() != null ? accessor.getSessionAttributes().get("token") : null;
+        Object handshakeToken = accessor.getSessionAttributes() != null ? accessor.getSessionAttributes().get("token")
+                : null;
         if (handshakeToken instanceof String s && !s.isBlank()) {
             return stripBearer(s);
         }
@@ -74,28 +77,36 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private String stripBearer(String raw) {
-        if (raw == null) return null;
+        if (raw == null)
+            return null;
         String v = raw.trim();
-        if (v.toLowerCase().startsWith("bearer ")) return v.substring(7).trim();
+        if (v.toLowerCase().startsWith("bearer "))
+            return v.substring(7).trim();
         return v;
     }
 
     private Authentication authenticateFromToken(String token) {
         try {
             String email = jwtService.extractUsername(token);
-            if (email == null || email.isBlank()) return null;
+            if (email == null || email.isBlank())
+                return null;
 
-            if (!jwtService.isTokenValid(token)) return null;
+            if (!jwtService.isTokenValid(token))
+                return null;
 
             Optional<User> userOpt = userRepository.findByEmail(email);
-            if (userOpt.isEmpty()) return null;
+            if (userOpt.isEmpty())
+                return null;
 
             User user = userOpt.get();
 
-            // Minimal authorities (bạn có role enum thì map cho đúng)
             List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
 
-            return new UsernamePasswordAuthenticationToken(user.getEmail(), null, authorities);
+            // ✅ FIX: dùng userId (không phải email) làm principal name
+            // để nhất quán với JwtAuthFilter và DmWsController.convertAndSendToUser(userId,
+            // ...)
+            // Client subscribe: /user/{userId}/queue/dm → principal.getName() phải = userId
+            return new UsernamePasswordAuthenticationToken(user.getId(), null, authorities);
         } catch (Exception e) {
             return null;
         }
@@ -103,7 +114,14 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
     private static class StompPrincipal implements Principal {
         private final String name;
-        private StompPrincipal(String name) { this.name = name; }
-        @Override public String getName() { return name; }
+
+        private StompPrincipal(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String getName() {
+            return name;
+        }
     }
 }

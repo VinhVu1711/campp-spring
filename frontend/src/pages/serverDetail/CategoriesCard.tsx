@@ -1,4 +1,3 @@
-import React from "react";
 import type { CategoryResponse } from "./type";
 // import type { CategoryResponse } from "./types";
 

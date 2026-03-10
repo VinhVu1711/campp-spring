@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
+import type { StompSubscription } from "@stomp/stompjs";
 import {
   serverApi,
   type CategoryResponse,
@@ -16,8 +17,9 @@ import CategoriesCard from "./serverDetail/CategoriesCard";
 import CreateChannelCard from "./serverDetail/CreateChannelCard";
 import ChannelsCard from "./serverDetail/ChannelsCard";
 import ServerChat from "./serverDetail/ServerChat";
+import ServerMembersList from "./serverDetail/ServerMembersList";
+import RolePermissionsPage from "./serverDetail/RolePermissionsPage";
 import type { WsStatus } from "./serverDetail/type";
-// import type { WsStatus } from "./serverDetail/types";
 
 export default function ServerDetailPage(props: {
   serverId: string;
@@ -29,6 +31,9 @@ export default function ServerDetailPage(props: {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [currentUserRole, setCurrentUserRole] = useState<string>("MEMBER");
+  const [showMembersPage, setShowMembersPage] = useState(false);
+  const [showPermissionsSection, setShowPermissionsSection] = useState(false);
 
   // server update
   const [serverName, setServerName] = useState("");
@@ -51,6 +56,7 @@ export default function ServerDetailPage(props: {
   const [wsStatus, setWsStatus] = useState<WsStatus>("idle");
 
   const wsRef = useRef<WsChatClient | null>(null);
+  const subRef = useRef<StompSubscription | null>(null);
 
   const email = tokenStorage.getEmailFromAccessToken() ?? "(unknown email)";
 
@@ -69,15 +75,21 @@ export default function ServerDetailPage(props: {
     setError("");
     setMsg("");
     try {
-      const [s, cats, chs] = await Promise.all([
+      const [s, cats, chs, members] = await Promise.all([
         serverApi.getServer(props.serverId),
         serverApi.listCategories(props.serverId),
         serverApi.listChannels(props.serverId),
+        serverApi.getServerMembers(props.serverId)
       ]);
+      
       setServer(s);
       setServerName(s.name);
       setCategories(cats);
       setChannels(chs);
+      
+      const currentUserId = tokenStorage.getUserIdFromAccessToken();
+      const me = members.find(m => m.userId === currentUserId);
+      if (me) setCurrentUserRole(me.role);
 
       // auto pick first TEXT channel if not selected
       if (!selectedChannelId) {
@@ -325,10 +337,12 @@ export default function ServerDetailPage(props: {
     await ensureWs();
     if (!wsRef.current) return;
 
-    wsRef.current.unsubscribe();
+    if (subRef.current) {
+      subRef.current.unsubscribe();
+    }
 
     const topic = `/topic/server/${props.serverId}/channel/${channelId}`;
-    wsRef.current.subscribe(topic, (frame) => {
+    subRef.current = wsRef.current.subscribe(topic, (frame) => {
       try {
         const payload = JSON.parse(frame.body) as MessageResponse;
         setChatMessages((prev) => [...prev, payload]);
@@ -375,6 +389,7 @@ export default function ServerDetailPage(props: {
     setChatInput("");
     setWsStatus("idle");
 
+    subRef.current?.unsubscribe();
     wsRef.current?.disconnect().catch(() => {});
     wsRef.current = null;
 
@@ -384,6 +399,7 @@ export default function ServerDetailPage(props: {
   // cleanup on unmount
   useEffect(() => {
     return () => {
+      subRef.current?.unsubscribe();
       wsRef.current?.disconnect().catch(() => {});
       wsRef.current = null;
     };
@@ -399,6 +415,44 @@ export default function ServerDetailPage(props: {
     openTextChannel(selectedChannelId).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channels]);
+
+  if (showMembersPage) {
+    return (
+      <div className="app-container">
+        <div className="app-row" style={{ marginBottom: 12 }}>
+          <button className="app-btn" onClick={() => { setShowMembersPage(false); setShowPermissionsSection(false); }} type="button">
+            ← Back to Server Dashboard
+          </button>
+          {currentUserRole === "OWNER" && (
+            <button
+              className="app-btn"
+              style={{ background: showPermissionsSection ? "#6c757d" : "#6f42c1" }}
+              onClick={() => setShowPermissionsSection((v) => !v)}
+              type="button"
+            >
+              {showPermissionsSection ? "← Danh sach thanh vien" : "⚙ Manage Permissions"}
+            </button>
+          )}
+        </div>
+
+        {showPermissionsSection ? (
+          <>
+            <h2>Chỉnh sửa quyền theo Role</h2>
+            <div style={{ marginTop: 12 }}>
+              <RolePermissionsPage serverId={props.serverId} />
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>Members &amp; Roles Management</h2>
+            <div style={{ marginTop: 12 }}>
+              <ServerMembersList serverId={props.serverId} currentUserRole={currentUserRole} />
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="app-container">
@@ -428,29 +482,36 @@ export default function ServerDetailPage(props: {
         onDeleteServer={deleteServer}
         onLeaveServer={leaveServer}
         onCreateCategory={createCategory}
+        onManageMembers={() => setShowMembersPage(true)}
         msg={msg}
         error={error}
       />
 
       <div className="app-grid-2" style={{ marginTop: 12 }}>
-        <CategoriesCard
-          categories={categories}
-          onUpdateCategory={updateCategory}
-          onDeleteCategory={deleteCategory}
-        />
+        {/* Categories management: only for OWNER/ADMIN (MANAGE_CHANNELS) */}
+        {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+          <CategoriesCard
+            categories={categories}
+            onUpdateCategory={updateCategory}
+            onDeleteCategory={deleteCategory}
+          />
+        )}
 
-        <CreateChannelCard
-          categories={categories}
-          chName={chName}
-          setChName={setChName}
-          chType={chType}
-          setChType={setChType}
-          chPos={chPos}
-          setChPos={setChPos}
-          chCategoryId={chCategoryId}
-          setChCategoryId={setChCategoryId}
-          onCreateChannel={createChannel}
-        />
+        {/* Create channel card: only for OWNER/ADMIN (CREATE_CHANNEL + MANAGE_CHANNELS) */}
+        {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+          <CreateChannelCard
+            categories={categories}
+            chName={chName}
+            setChName={setChName}
+            chType={chType}
+            setChType={setChType}
+            chPos={chPos}
+            setChPos={setChPos}
+            chCategoryId={chCategoryId}
+            setChCategoryId={setChCategoryId}
+            onCreateChannel={createChannel}
+          />
+        )}
       </div>
 
       <ChannelsCard

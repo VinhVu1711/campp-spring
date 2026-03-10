@@ -22,8 +22,7 @@ public class MessageController {
     public ResponseEntity<MessagePageResponse> getChannelHistory(
             @PathVariable String channelId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
+            @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(messageService.getChannelHistory(channelId, page, size));
     }
 }

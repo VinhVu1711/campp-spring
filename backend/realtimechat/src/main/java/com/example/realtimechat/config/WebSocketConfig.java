@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.*;
+
 //Cấu hình giao thức STOMP(Simple/Streaming Text Oriented Messaging Protocol) và endpoint cho client
 @Configuration
 @EnableWebSocketMessageBroker
@@ -16,8 +17,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     public WebSocketConfig(
             StompAuthChannelInterceptor stompAuthChannelInterceptor,
-            WsHandshakeAuthInterceptor wsHandshakeAuthInterceptor
-    ) {
+            WsHandshakeAuthInterceptor wsHandshakeAuthInterceptor) {
         this.stompAuthChannelInterceptor = stompAuthChannelInterceptor;
         this.wsHandshakeAuthInterceptor = wsHandshakeAuthInterceptor;
     }
@@ -37,8 +37,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // Client gửi lên prefix /app/...
         registry.setApplicationDestinationPrefixes("/app");
 
-        // Broker phát ra cho client subscribe /topic/...
-        registry.enableSimpleBroker("/topic");
+        // Broker phát ra cho client subscribe /topic/... và /queue/... (private)
+        registry.enableSimpleBroker("/topic", "/queue");
+
+        // Prefix cho user-destination (DM private messages)
+        // Client subscribe: /user/{userId}/queue/dm
+        registry.setUserDestinationPrefix("/user");
     }
 
     @Override

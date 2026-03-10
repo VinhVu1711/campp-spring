@@ -65,4 +65,15 @@ export const tokenStorage = {
     const email = payload?.email;
     return typeof email === "string" && email.length > 0 ? email : null;
   },
+
+  /**
+   * Lấy userId từ accessToken JWT (claim "sub" được backend set khi generate access token).
+   */
+  getUserIdFromAccessToken(): string | null {
+    const token = this.getAccessToken();
+    if (!token) return null;
+    const payload = parseJwtPayload(token);
+    const sub = payload?.sub;
+    return typeof sub === "string" && sub.length > 0 ? sub : null;
+  },
 };

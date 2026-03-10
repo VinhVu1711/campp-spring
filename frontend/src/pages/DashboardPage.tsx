@@ -1,4 +1,3 @@
-import React from "react";
 import { tokenStorage } from "../auth/tokenStorage";
 import "../styles/auth.css";
 

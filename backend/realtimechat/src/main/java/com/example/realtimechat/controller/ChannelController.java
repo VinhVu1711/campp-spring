@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+
 //API
 @RestController
 @RequestMapping("/servers/{serverId}/channels")
@@ -26,7 +27,7 @@ public class ChannelController {
 
     @PostMapping
     public ResponseEntity<ChannelResponse> create(Authentication auth, @PathVariable String serverId,
-                                                 @Valid @RequestBody ChannelCreateRequest req) {
+            @Valid @RequestBody ChannelCreateRequest req) {
         return ResponseEntity.ok(channelService.create(userId(auth), serverId, req));
     }
 
@@ -37,13 +38,14 @@ public class ChannelController {
 
     @PatchMapping("/{channelId}")
     public ResponseEntity<ChannelResponse> update(Authentication auth, @PathVariable String serverId,
-                                                 @PathVariable String channelId,
-                                                 @Valid @RequestBody ChannelUpdateRequest req) {
+            @PathVariable String channelId,
+            @Valid @RequestBody ChannelUpdateRequest req) {
         return ResponseEntity.ok(channelService.update(userId(auth), serverId, channelId, req));
     }
 
     @DeleteMapping("/{channelId}")
-    public ResponseEntity<?> delete(Authentication auth, @PathVariable String serverId, @PathVariable String channelId) {
+    public ResponseEntity<?> delete(Authentication auth, @PathVariable String serverId,
+            @PathVariable String channelId) {
         channelService.delete(userId(auth), serverId, channelId);
         return ResponseEntity.ok(Map.of("message", "Channel deleted"));
     }

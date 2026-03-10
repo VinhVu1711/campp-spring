@@ -15,6 +15,13 @@ export type ServerListItemResponse = {
   role: string; // OWNER / MEMBER / ...
 };
 
+export type ServerMemberResponse = {
+  userId: string;
+  username: string;
+  role: string;
+  joinedAt: string;
+};
+
 export type JoinLeaveResponse = {
   message: string;
 };
@@ -39,6 +46,12 @@ export type ChannelResponse = {
   position: number;
   createdAt: string;
   updatedAt: string;
+};
+
+export type RolePermissionsResponse = {
+  role: string;
+  permissions: string[];
+  isDefault: boolean;
 };
 
 export const serverApi = {
@@ -182,5 +195,41 @@ export const serverApi = {
         auth: true,
       },
     );
+  },
+
+  // Members
+  getServerMembers(serverId: string) {
+    return http<ServerMemberResponse[]>(`/servers/${serverId}/members`, {
+      method: "GET",
+      auth: true,
+    });
+  },
+  updateMemberRole(serverId: string, targetUserId: string, role: string) {
+    return http<{ message: string }>(`/servers/${serverId}/members/${targetUserId}/role`, {
+      method: "PUT",
+      body: { role },
+      auth: true,
+    });
+  },
+  kickMember(serverId: string, targetUserId: string) {
+    return http<{ message: string }>(`/servers/${serverId}/members/${targetUserId}`, {
+      method: "DELETE",
+      auth: true,
+    });
+  },
+
+  // Role Permissions
+  getRolePermissions(serverId: string) {
+    return http<RolePermissionsResponse[]>(`/servers/${serverId}/role-permissions`, {
+      method: "GET",
+      auth: true,
+    });
+  },
+  updateRolePermissions(serverId: string, role: string, permissions: string[]) {
+    return http<RolePermissionsResponse>(`/servers/${serverId}/role-permissions/${role}`, {
+      method: "PUT",
+      body: { permissions },
+      auth: true,
+    });
   },
 };

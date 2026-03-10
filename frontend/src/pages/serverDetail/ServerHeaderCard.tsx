@@ -1,4 +1,3 @@
-import React from "react";
 import type { ServerResponse } from "./type";
 // import type { ServerResponse } from "./types";
 
@@ -16,6 +15,7 @@ export default function ServerHeaderCard(props: {
   onDeleteServer: () => void;
   onLeaveServer: () => void;
   onCreateCategory: () => void;
+  onManageMembers: () => void;
 
   msg: string;
   error: string;
@@ -56,6 +56,13 @@ export default function ServerHeaderCard(props: {
               Update name
             </button>
             <div className="app-mini-actions">
+              <button
+                className="app-btn"
+                onClick={props.onManageMembers}
+                type="button"
+              >
+                Members
+              </button>
               <button
                 className="app-btn danger"
                 onClick={props.onDeleteServer}

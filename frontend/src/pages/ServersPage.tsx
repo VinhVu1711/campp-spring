@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { serverApi, type ServerListItemResponse } from "../api/serverApi";
+import { presenceApi } from "../api/presenceApi";
 import "../styles/app.css";
 
 export default function ServersPage(props: {
@@ -11,6 +12,9 @@ export default function ServersPage(props: {
 
   const [createName, setCreateName] = useState("My First Server");
   const [inviteCode, setInviteCode] = useState("");
+  
+  const [activityInput, setActivityInput] = useState("");
+  const [activityMsg, setActivityMsg] = useState("");
 
   const empty = useMemo(
     () => servers.length === 0 && !loading,
@@ -48,12 +52,23 @@ export default function ServersPage(props: {
   const joinByInvite = async () => {
     setError("");
     try {
-      const res = await serverApi.joinByInvite(inviteCode.trim());
+      await serverApi.joinByInvite(inviteCode.trim());
       // JoinLeaveResponse only has message, so reload list
       await load();
       setInviteCode("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Join by invite error");
+    }
+  };
+
+  const updateActivity = async () => {
+    setError("");
+    setActivityMsg("");
+    try {
+      await presenceApi.updateActivity(activityInput.trim());
+      setActivityMsg("Update activity OK!");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Update error");
     }
   };
 
@@ -114,6 +129,22 @@ export default function ServersPage(props: {
         </div>
 
         <div className="app-card">
+          <div className="app-title">Trạng Thái (Presence)</div>
+          <div className="app-sub">Cập nhật activity message cá nhân. Bạn bè sẽ thấy bạn đổi trạng thái ngay lập tức qua WebSocket.</div>
+          <div className="app-field">
+            <input
+              value={activityInput}
+              onChange={(e) => setActivityInput(e.target.value)}
+              placeholder="Đang làm bài tập nhóm..."
+            />
+          </div>
+          <button className="app-btn primary" onClick={updateActivity} type="button">
+            Lưu Activity
+          </button>
+          {activityMsg && <div className="app-msg ok" style={{ marginTop: 8 }}>{activityMsg}</div>}
+        </div>
+
+        <div className="app-card" style={{ marginTop: 12 }}>
           <div className="app-title">Tạo / Join server</div>
           <div className="app-sub">
             Dùng để test create server và join server bằng invite code.

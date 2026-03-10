@@ -1,4 +1,3 @@
-import React from "react";
 import type { ChannelResponse } from "./type";
 
 export default function ChannelsCard(props: {

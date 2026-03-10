@@ -14,7 +14,6 @@ export type WsOptions = {
 
 export class WsChatClient {
   private client: Client | null = null;
-  private subscription: StompSubscription | null = null;
 
   async connect(opts?: WsOptions): Promise<void> {
     const token = tokenStorage.getAccessToken();
@@ -60,24 +59,15 @@ export class WsChatClient {
 
   async disconnect(): Promise<void> {
     if (!this.client) return;
-    this.unsubscribe();
     await this.client.deactivate();
     this.client = null;
   }
 
-  subscribe(topic: string, onMessage: (msg: IMessage) => void) {
+  subscribe(topic: string, onMessage: (msg: IMessage) => void): StompSubscription {
     if (!this.client || !this.client.connected) {
       throw new Error("WS not connected");
     }
-    this.unsubscribe();
-    this.subscription = this.client.subscribe(topic, onMessage);
-  }
-
-  unsubscribe() {
-    if (this.subscription) {
-      this.subscription.unsubscribe();
-      this.subscription = null;
-    }
+    return this.client.subscribe(topic, onMessage);
   }
 
   publish(destination: string, body: unknown) {

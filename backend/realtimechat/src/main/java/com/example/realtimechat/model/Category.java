@@ -5,6 +5,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+
 //Document đại điện cho category trong server
 @Document(collection = "categories")
 public class Category {
@@ -14,7 +15,7 @@ public class Category {
     @Indexed
     private String serverId;
 
-    @Indexed
+    // name không cần index – không có query filter by name
     private String name;
 
     private int position = 0;
@@ -22,7 +23,8 @@ public class Category {
     private Instant createdAt = Instant.now();
     private Instant updatedAt = Instant.now();
 
-    public Category() {}
+    public Category() {
+    }
 
     public Category(String serverId, String name, int position) {
         this.serverId = serverId;
@@ -32,17 +34,51 @@ public class Category {
         this.updatedAt = Instant.now();
     }
 
-    public String getId() { return id; }
-    public String getServerId() { return serverId; }
-    public String getName() { return name; }
-    public int getPosition() { return position; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
+    public String getId() {
+        return id;
+    }
 
-    public void setId(String id) { this.id = id; }
-    public void setServerId(String serverId) { this.serverId = serverId; }
-    public void setName(String name) { this.name = name; }
-    public void setPosition(int position) { this.position = position; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public String getServerId() {
+        return serverId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public int getPosition() {
+        return position;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public void setServerId(String serverId) {
+        this.serverId = serverId;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setPosition(int position) {
+        this.position = position;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 }
