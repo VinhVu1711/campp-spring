@@ -40,9 +40,9 @@ public class MessageService {
         this.rolePermissionRepository = rolePermissionRepository;
     }
 
-    public MessageResponse sendMessage(String serverId, String channelId, String senderEmail, String content,
+    public MessageResponse sendMessage(String serverId, String channelId, String senderId, String content,
             String replyToMessageId) {
-        User sender = userRepository.findByEmail(senderEmail)
+        User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         Channel channel = channelRepository.findById(channelId)

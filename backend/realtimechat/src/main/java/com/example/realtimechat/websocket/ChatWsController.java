@@ -39,11 +39,11 @@ public class ChatWsController {
             throw new RuntimeException("Unauthorized");
         }
 
-        String senderEmail = principal.getName();
+        String senderId = principal.getName();
         MessageResponse saved = messageService.sendMessage(
                 serverId,
                 channelId,
-                senderEmail,
+                senderId,
                 payload.getContent(),
                 payload.getReplyToMessageId()
         );
