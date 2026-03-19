@@ -11,6 +11,22 @@ export type LoginRequest = {
   password: string;
 };
 
+export type VerifyRequest = {
+  email: string;
+  code: string;
+};
+
+export type ForgotPasswordRequest = {
+  email: string;
+};
+
+export type ResetPasswordRequest = {
+  email: string;
+  code: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
 export type AuthResponse = {
   accessToken: string;
   refreshToken: string;
@@ -29,8 +45,29 @@ export const authApi = {
       auth: false,
     });
   },
+  verify(req: VerifyRequest) {
+    return http<{ message: string }>("/auth/verify", {
+      method: "POST",
+      body: req,
+      auth: false,
+    });
+  },
   login(req: LoginRequest) {
     return http<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: req,
+      auth: false,
+    });
+  },
+  forgotPassword(req: ForgotPasswordRequest) {
+    return http<{ message: string }>("/auth/forgot-password", {
+      method: "POST",
+      body: req,
+      auth: false,
+    });
+  },
+  resetPassword(req: ResetPasswordRequest) {
+    return http<{ message: string }>("/auth/reset-password", {
       method: "POST",
       body: req,
       auth: false,

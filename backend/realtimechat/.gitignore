@@ -31,3 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment Variables ###
+.env
+application-local.yaml
+src/main/resources/application-local.yaml

@@ -12,6 +12,7 @@ public class ChannelResponse {
     private String name;
     private ChannelType type;
     private int position;
+    private boolean hasActiveVoice;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -20,13 +21,14 @@ public class ChannelResponse {
 
     public ChannelResponse(
             String id, String serverId, String categoryId, String name,
-            ChannelType type, int position, Instant createdAt, Instant updatedAt) {
+            ChannelType type, int position, boolean hasActiveVoice, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.serverId = serverId;
         this.categoryId = categoryId;
         this.name = name;
         this.type = type;
         this.position = position;
+        this.hasActiveVoice = hasActiveVoice;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -59,6 +61,10 @@ public class ChannelResponse {
         return createdAt;
     }
 
+    public boolean isHasActiveVoice() {
+        return hasActiveVoice;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
     }
@@ -89,6 +95,10 @@ public class ChannelResponse {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public void setHasActiveVoice(boolean hasActiveVoice) {
+        this.hasActiveVoice = hasActiveVoice;
     }
 
     public void setUpdatedAt(Instant updatedAt) {

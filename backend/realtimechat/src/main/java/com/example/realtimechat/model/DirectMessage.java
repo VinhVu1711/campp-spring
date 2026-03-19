@@ -6,6 +6,9 @@ import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Tin nhắn trực tiếp (Direct Message) giữa 2 user.
@@ -26,7 +29,13 @@ public class DirectMessage {
 
     private String content;
 
+    private String replyToMessageId;
+
     private boolean deleted = false;
+
+    private boolean pinned = false;
+
+    private Map<String, Set<String>> reactions = new HashMap<>();
 
     private Instant createdAt = Instant.now();
     private Instant editedAt;
@@ -97,4 +106,13 @@ public class DirectMessage {
     public void setEditedAt(Instant editedAt) {
         this.editedAt = editedAt;
     }
+
+    public String getReplyToMessageId() { return replyToMessageId; }
+    public void setReplyToMessageId(String replyToMessageId) { this.replyToMessageId = replyToMessageId; }
+
+    public boolean isPinned() { return pinned; }
+    public void setPinned(boolean pinned) { this.pinned = pinned; }
+
+    public Map<String, Set<String>> getReactions() { return reactions; }
+    public void setReactions(Map<String, Set<String>> reactions) { this.reactions = reactions; }
 }

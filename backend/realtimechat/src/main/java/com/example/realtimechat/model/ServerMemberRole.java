@@ -6,7 +6,6 @@ import java.util.Set;
 public enum ServerMemberRole {
     OWNER,
     ADMIN,
-    MODERATOR,
     MEMBER;
 
     /**
@@ -17,21 +16,7 @@ public enum ServerMemberRole {
             case OWNER:
                 return Set.of(Permission.values()); // All permissions
             case ADMIN:
-                return Set.of(
-                        Permission.SEND_MESSAGE,
-                        Permission.DELETE_MESSAGE,
-                        Permission.EDIT_MESSAGE,
-                        Permission.KICK_MEMBER,
-                        Permission.BAN_MEMBER,
-                        Permission.CREATE_CHANNEL,
-                        Permission.MANAGE_CHANNELS,
-                        Permission.MANAGE_ROLES);
-            case MODERATOR:
-                return Set.of(
-                        Permission.SEND_MESSAGE,
-                        Permission.DELETE_MESSAGE,
-                        Permission.EDIT_MESSAGE,
-                        Permission.KICK_MEMBER);
+                return Set.of(Permission.values()); // All permissions
             case MEMBER:
             default:
                 return Set.of(

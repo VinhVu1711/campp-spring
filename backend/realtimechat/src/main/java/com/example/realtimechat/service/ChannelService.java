@@ -20,12 +20,14 @@ public class ChannelService {
     private final ChannelRepository channelRepository;
     private final CategoryRepository categoryRepository;
     private final ServerService serverService;
+    private final VoiceService voiceService;
 
     public ChannelService(ChannelRepository channelRepository, CategoryRepository categoryRepository,
-            ServerService serverService) {
+            ServerService serverService, VoiceService voiceService) {
         this.channelRepository = channelRepository;
         this.categoryRepository = categoryRepository;
         this.serverService = serverService;
+        this.voiceService = voiceService;
     }
 
     public ChannelResponse create(String userId, String serverId, ChannelCreateRequest req) {
@@ -93,6 +95,8 @@ public class ChannelService {
     }
 
     private ChannelResponse toResponse(Channel c) {
+        boolean hasActiveVoice = c.getType() == ChannelType.VOICE && voiceService.hasActiveParticipants(c.getId());
+        
         return new ChannelResponse(
                 c.getId(),
                 c.getServerId(),
@@ -100,6 +104,7 @@ public class ChannelService {
                 c.getName(),
                 c.getType(),
                 c.getPosition(),
+                hasActiveVoice,
                 c.getCreatedAt(),
                 c.getUpdatedAt());
     }

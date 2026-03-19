@@ -32,8 +32,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleOther(Exception ex) {
+        ex.printStackTrace();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(errorBody(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error"));
+                .body(errorBody(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error: " + ex.toString()));
     }
 
     private Map<String, Object> errorBody(HttpStatus status, String message) {

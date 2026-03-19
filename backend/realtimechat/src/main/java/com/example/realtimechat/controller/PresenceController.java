@@ -41,4 +41,13 @@ public class PresenceController {
         presenceService.updateActivityMessage(userId, req.getActivityMessage());
         return ResponseEntity.ok().build();
     }
+
+    /** Cập nhật status cá nhân (ONLINE, IDLE, DND, v.v...) hoặc cho phép huỷ override (null) bằng DEFAULT */
+    @PutMapping("/status")
+    public ResponseEntity<Void> updateStatus(
+            @AuthenticationPrincipal String userId,
+            @RequestBody com.example.realtimechat.dto.presence.UpdateStatusRequest req) {
+        presenceService.updateManualStatus(userId, req.getStatus());
+        return ResponseEntity.ok().build();
+    }
 }

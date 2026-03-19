@@ -5,6 +5,9 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 //MongoDB document lưu message text (soft delete, reply).
 @Document(collection = "messages")
 @CompoundIndex(name = "idx_channel_createdAt", def = "{'channelId': 1, 'createdAt': -1}")
@@ -24,6 +27,10 @@ public class Message {
     private String replyToMessageId;
 
     private boolean deleted;
+
+    private boolean pinned = false;
+
+    private Map<String, Set<String>> reactions = new HashMap<>();
 
     private Instant createdAt;
     private Instant editedAt;
@@ -60,4 +67,10 @@ public class Message {
 
     public Instant getEditedAt() { return editedAt; }
     public void setEditedAt(Instant editedAt) { this.editedAt = editedAt; }
+
+    public boolean isPinned() { return pinned; }
+    public void setPinned(boolean pinned) { this.pinned = pinned; }
+
+    public Map<String, Set<String>> getReactions() { return reactions; }
+    public void setReactions(Map<String, Set<String>> reactions) { this.reactions = reactions; }
 }

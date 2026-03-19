@@ -1,6 +1,9 @@
 package com.example.realtimechat.dto.message;
 
 import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.List;
 
 public class MessageResponse {
 
@@ -15,6 +18,9 @@ public class MessageResponse {
     private String replyToMessageId;
 
     private boolean deleted;
+    private boolean pinned;
+    private Map<String, Set<String>> reactions;
+    private Map<String, List<String>> reactionUsernames;
 
     private Instant createdAt;
     private Instant editedAt;
@@ -51,4 +57,13 @@ public class MessageResponse {
 
     public Instant getEditedAt() { return editedAt; }
     public void setEditedAt(Instant editedAt) { this.editedAt = editedAt; }
+
+    public boolean isPinned() { return pinned; }
+    public void setPinned(boolean pinned) { this.pinned = pinned; }
+
+    public Map<String, Set<String>> getReactions() { return reactions; }
+    public void setReactions(Map<String, Set<String>> reactions) { this.reactions = reactions; }
+
+    public Map<String, List<String>> getReactionUsernames() { return reactionUsernames; }
+    public void setReactionUsernames(Map<String, List<String>> reactionUsernames) { this.reactionUsernames = reactionUsernames; }
 }

@@ -52,12 +52,19 @@ public class DmWsController {
         // fix)
         String senderId = principal.getName();
 
-        DmResponse saved = dmService.sendDm(senderId, receiverId, payload.getContent());
+        try {
+            DmResponse saved = dmService.sendDm(senderId, receiverId, payload.getContent(), payload.getReplyToMessageId());
 
-        // Forward tới receiver (private user-destination)
-        messagingTemplate.convertAndSendToUser(receiverId, "/queue/dm", saved);
+            // Forward tới receiver (private user-destination)
+            messagingTemplate.convertAndSendToUser(receiverId, "/queue/dm", saved);
 
-        // Forward tới sender (sync multiple tabs)
-        messagingTemplate.convertAndSendToUser(senderId, "/queue/dm", saved);
+            // Forward tới sender (sync multiple tabs)
+            messagingTemplate.convertAndSendToUser(senderId, "/queue/dm", saved);
+        } catch (Exception e) {
+            // Gửi lỗi về cho sender qua queue riêng
+            java.util.Map<String, String> errorPayload = new java.util.HashMap<>();
+            errorPayload.put("error", e.getMessage());
+            messagingTemplate.convertAndSendToUser(senderId, "/queue/dm-error", errorPayload);
+        }
     }
 }

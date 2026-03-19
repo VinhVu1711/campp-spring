@@ -14,10 +14,20 @@ export type WsOptions = {
 
 export class WsChatClient {
   private client: Client | null = null;
+  private connectPromise: Promise<void> | null = null;
+
+  get connected(): boolean {
+    return this.client?.connected ?? false;
+  }
 
   async connect(opts?: WsOptions): Promise<void> {
-    const token = tokenStorage.getAccessToken();
-    const useSockJS = opts?.useSockJS ?? false;
+    if (this.connected) return Promise.resolve();
+    if (this.connectPromise) return this.connectPromise;
+
+    this.connectPromise = new Promise(async (resolve, reject) => {
+      try {
+        const token = tokenStorage.getAccessToken();
+        const useSockJS = opts?.useSockJS ?? false;
 
     const wsHttpEndpoint = `${API_BASE_URL}/ws`;
     const brokerURL = this.toWsUrl(wsHttpEndpoint);
@@ -32,35 +42,54 @@ export class WsChatClient {
         new SockJS(wsHttpEndpoint) as unknown as WebSocket;
     }
 
-    this.client = new Client({
-      brokerURL: useSockJS ? undefined : brokerURL,
-      webSocketFactory,
-      connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
-      reconnectDelay: 3000,
-      heartbeatIncoming: 10000,
-      heartbeatOutgoing: 10000,
-      debug: () => {
-        // bật nếu cần debug
-        // console.log(str);
-      },
+        this.client = new Client({
+          brokerURL: useSockJS ? undefined : brokerURL,
+          webSocketFactory,
+          connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+          reconnectDelay: 3000,
+          heartbeatIncoming: 10000,
+          heartbeatOutgoing: 10000,
+          debug: () => {
+            // bật nếu cần debug
+            // console.log(str);
+          },
+        });
+
+        this.client.onConnect = () => {
+          // Clear connectPromise so future connect attempts after disconnect create a new one
+          this.connectPromise = null;
+          resolve();
+        };
+        this.client.onStompError = (frame) => {
+           this.connectPromise = null;
+           reject(new Error(frame.headers["message"] || "STOMP error"));
+        };
+        this.client.onWebSocketError = () => {
+           this.connectPromise = null;
+           // Không reject() ngay đây nếu có reconnectDelay? 
+           // Tạm thời nếu ko kết nối được lần đầu mới reject.
+           reject(new Error("WebSocket error"));
+        };
+        
+        this.client.onWebSocketClose = () => {
+           this.connectPromise = null;
+        };
+
+        this.client.activate();
+      } catch (error) {
+         this.connectPromise = null;
+         reject(error);
+      }
     });
 
-    return new Promise((resolve, reject) => {
-      if (!this.client) return reject(new Error("STOMP client not created"));
-
-      this.client.onConnect = () => resolve();
-      this.client.onStompError = (frame) =>
-        reject(new Error(frame.headers["message"] || "STOMP error"));
-      this.client.onWebSocketError = () => reject(new Error("WebSocket error"));
-
-      this.client.activate();
-    });
+    return this.connectPromise;
   }
 
   async disconnect(): Promise<void> {
     if (!this.client) return;
     await this.client.deactivate();
     this.client = null;
+    this.connectPromise = null;
   }
 
   subscribe(topic: string, onMessage: (msg: IMessage) => void): StompSubscription {
@@ -88,3 +117,5 @@ export class WsChatClient {
     return httpUrl;
   }
 }
+
+export const globalWsClient = new WsChatClient();

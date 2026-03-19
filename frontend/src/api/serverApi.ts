@@ -44,6 +44,7 @@ export type ChannelResponse = {
   name: string;
   type: ChannelType;
   position: number;
+  hasActiveVoice: boolean;
   createdAt: string;
   updatedAt: string;
 };

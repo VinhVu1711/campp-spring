@@ -3,22 +3,19 @@ import {
   serverApi,
   type RolePermissionsResponse,
 } from "../../api/serverApi";
+import { Shield, Save, CheckCircle2, AlertCircle } from "lucide-react";
 
 const ALL_PERMISSIONS = [
-  { key: "SEND_MESSAGE", label: "Gửi tin nhắn" },
-  { key: "DELETE_MESSAGE", label: "Xóa tin nhắn" },
-  { key: "EDIT_MESSAGE", label: "Sửa tin nhắn" },
-  { key: "KICK_MEMBER", label: "Kick thành viên" },
-  { key: "BAN_MEMBER", label: "Ban thành viên" },
-  { key: "CREATE_CHANNEL", label: "Tạo channel" },
-  { key: "MANAGE_CHANNELS", label: "Quản lý channel/category" },
-  { key: "MANAGE_ROLES", label: "Quản lý role" },
+  { key: "SEND_MESSAGE", label: "Gửi tin nhắn", desc: "Cho phép thành viên gửi tin nhắn trong các kênh văn bản." },
+  { key: "KICK_MEMBER", label: "Kick thành viên", desc: "Trục xuất thành viên ra khỏi máy chủ." },
+  { key: "CREATE_CHANNEL", label: "Tạo channel", desc: "Tạo kênh văn bản hoặc kênh thoại mới." },
+  { key: "MANAGE_CHANNELS", label: "Quản lý channel/category", desc: "Sửa hoặc xóa các kênh và danh mục hiện có." },
+  { key: "MANAGE_ROLES", label: "Quản lý role", desc: "Chỉnh sửa quyền hạn của các vai trò trong máy chủ." },
 ];
 
-const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "Admin",
-  MODERATOR: "Moderator",
-  MEMBER: "Member",
+const ROLE_COLORS: Record<string, string> = {
+  ADMIN: "#E67E22",
+  MEMBER: "#99AAB5",
 };
 
 interface Props {
@@ -28,11 +25,10 @@ interface Props {
 export default function RolePermissionsPage({ serverId }: Props) {
   const [rolePermissions, setRolePermissions] = useState<RolePermissionsResponse[]>([]);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState<string | null>(null); // role being saved
+  const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Local edits: role -> Set of permissions
   const [localPerms, setLocalPerms] = useState<Record<string, Set<string>>>({});
 
   const loadPermissions = async () => {
@@ -41,7 +37,6 @@ export default function RolePermissionsPage({ serverId }: Props) {
     try {
       const data = await serverApi.getRolePermissions(serverId);
       setRolePermissions(data);
-      // Initialize local state
       const init: Record<string, Set<string>> = {};
       for (const rp of data) {
         init[rp.role] = new Set(rp.permissions);
@@ -77,7 +72,8 @@ export default function RolePermissionsPage({ serverId }: Props) {
     try {
       const perms = Array.from(localPerms[role] ?? []);
       await serverApi.updateRolePermissions(serverId, role, perms);
-      setSuccessMsg(`Đã lưu quyền cho ${ROLE_LABELS[role] ?? role}`);
+      setSuccessMsg(`Đã cập nhật quyền thành công cho vai trò ${role}`);
+      setTimeout(() => setSuccessMsg(""), 3000);
       await loadPermissions();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lưu quyền thất bại");
@@ -86,75 +82,128 @@ export default function RolePermissionsPage({ serverId }: Props) {
     }
   };
 
-  if (loading) return <p>Đang tải quyền...</p>;
+  if (loading) return (
+    <div style={{ display: "flex", justifyContent: "center", padding: "40px", color: "#B5BAC1" }}>
+      Đang tải dữ liệu quyền hạn...
+    </div>
+  );
 
   return (
-    <div>
-      <h3 style={{ marginBottom: 16 }}>Chỉnh sửa quyền theo Role</h3>
-      <p style={{ color: "#666", fontSize: "0.85rem", marginBottom: 16 }}>
-        Chỉ <strong>OWNER</strong> mới có thể thay đổi quyền. OWNER luôn có toàn quyền và không thể chỉnh sửa.
-      </p>
+    <div className="permissions-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+      <div style={{ padding: "16px", background: "rgba(88, 101, 242, 0.1)", borderLeft: "4px solid #5865F2", borderRadius: "4px" }}>
+        <p style={{ color: "#DBDEE1", margin: 0, fontSize: "14px", lineHeight: "1.5" }}>
+          <AlertCircle size={16} style={{ verticalAlign: "middle", marginRight: "8px", color: "#5865F2" }} />
+          Chỉ <strong>Chủ sở hữu (Owner)</strong> hoặc <strong>Quản trị viên (Admin)</strong> mới có quyền thay đổi các cài đặt này. 
+          Owner luôn có đầy đủ tất cả các quyền và không thể chỉnh sửa.
+        </p>
+      </div>
 
-      {error && <p style={{ color: "red", marginBottom: 8 }}>{error}</p>}
-      {successMsg && <p style={{ color: "green", marginBottom: 8 }}>{successMsg}</p>}
+      {error && <div style={{ color: "#fa777c", background: "rgba(250,119,124,0.1)", padding: "12px", borderRadius: "4px", display: "flex", alignItems: "center", gap: "8px" }}>
+        <AlertCircle size={18} /> {error}
+      </div>}
+      
+      {successMsg && <div style={{ color: "#3ba55c", background: "rgba(59,165,92,0.1)", padding: "12px", borderRadius: "4px", display: "flex", alignItems: "center", gap: "8px" }}>
+        <CheckCircle2 size={18} /> {successMsg}
+      </div>}
 
       {rolePermissions.map((rp) => (
         <div
           key={rp.role}
-          className="app-card"
-          style={{ marginBottom: 16 }}
+          style={{ 
+            background: "#2B2D31", 
+            borderRadius: "8px", 
+            overflow: "hidden",
+            border: "1px solid #1E1F22"
+          }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <div>
-              <strong style={{ fontSize: "1rem" }}>{ROLE_LABELS[rp.role] ?? rp.role}</strong>
-              {rp.isDefault && (
-                <span style={{
-                  fontSize: "0.75rem",
-                  backgroundColor: "#e3f2fd",
-                  color: "#1565c0",
-                  borderRadius: 4,
-                  padding: "2px 6px",
-                  marginLeft: 8,
-                }}>
-                  Default
+          <div style={{ 
+            padding: "16px 20px", 
+            background: "#313338", 
+            display: "flex", 
+            justifyContent: "space-between", 
+            alignItems: "center",
+            borderBottom: "1px solid #1E1F22"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <div style={{ 
+                width: "40px", 
+                height: "40px", 
+                borderRadius: "8px", 
+                background: ROLE_COLORS[rp.role] || "#4F545C",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "white"
+              }}>
+                <Shield size={24} />
+              </div>
+              <div>
+                <h4 style={{ color: "white", margin: 0, fontSize: "16px" }}>{rp.role}</h4>
+                <span style={{ color: "#B5BAC1", fontSize: "12px" }}>
+                  {rp.isDefault ? "Vai trò mặc định cho thành viên mới" : "Vai trò quản trị viên"}
                 </span>
-              )}
+              </div>
             </div>
+            
             <button
-              className="app-btn"
-              style={{ padding: "4px 14px", fontSize: "0.85rem" }}
+              className="modal-btn-primary"
+              style={{ padding: "8px 16px", display: "flex", alignItems: "center", gap: "8px" }}
               onClick={() => saveRole(rp.role)}
               disabled={saving === rp.role}
             >
-              {saving === rp.role ? "Đang lưu..." : "Lưu"}
+              <Save size={16} />
+              {saving === rp.role ? "Đang lưu..." : "Lưu thay đổi"}
             </button>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+          <div style={{ padding: "20px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
             {ALL_PERMISSIONS.map((perm) => {
               const checked = localPerms[rp.role]?.has(perm.key) ?? false;
               return (
-                <label
+                <div 
                   key={perm.key}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    cursor: "pointer",
-                    padding: "4px 8px",
-                    borderRadius: 4,
-                    background: checked ? "#e8f5e9" : "#f5f5f5",
-                    transition: "background 0.15s",
+                  style={{ 
+                    display: "flex", 
+                    justifyContent: "space-between", 
+                    alignItems: "flex-start",
+                    padding: "12px",
+                    background: checked ? "rgba(88, 101, 242, 0.05)" : "transparent",
+                    borderRadius: "8px",
+                    border: "1px solid",
+                    borderColor: checked ? "rgba(88, 101, 242, 0.3)" : "rgba(255,255,255,0.05)",
+                    transition: "all 0.2s"
                   }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => togglePermission(rp.role, perm.key)}
-                    style={{ cursor: "pointer" }}
-                  />
-                  <span style={{ fontSize: "0.85rem" }}>{perm.label}</span>
-                </label>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ color: "white", fontSize: "14px", fontWeight: 600, marginBottom: "4px" }}>{perm.label}</div>
+                    <div style={{ color: "#949BA4", fontSize: "12px", lineHeight: "1.4" }}>{perm.desc}</div>
+                  </div>
+                  <div 
+                    onClick={() => togglePermission(rp.role, perm.key)}
+                    style={{ 
+                      width: "40px", 
+                      height: "22px", 
+                      background: checked ? "#3BA55C" : "#4F545C",
+                      borderRadius: "11px",
+                      position: "relative",
+                      cursor: "pointer",
+                      transition: "background 0.2s",
+                      flexShrink: 0,
+                      marginLeft: "12px"
+                    }}
+                  >
+                    <div style={{ 
+                      width: "16px", 
+                      height: "16px", 
+                      background: "white", 
+                      borderRadius: "50%", 
+                      position: "absolute",
+                      top: "3px",
+                      left: checked ? "21px" : "3px",
+                      transition: "left 0.2s"
+                    }} />
+                  </div>
+                </div>
               );
             })}
           </div>

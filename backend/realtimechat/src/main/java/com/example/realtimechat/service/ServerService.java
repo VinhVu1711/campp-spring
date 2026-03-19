@@ -15,6 +15,7 @@ import com.example.realtimechat.repository.UserRepository;
 import com.example.realtimechat.model.User;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -34,6 +35,7 @@ public class ServerService {
     private final ChannelRepository channelRepository;
     private final UserRepository userRepository;
     private final RolePermissionRepository rolePermissionRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -43,13 +45,15 @@ public class ServerService {
             CategoryRepository categoryRepository,
             ChannelRepository channelRepository,
             UserRepository userRepository,
-            RolePermissionRepository rolePermissionRepository) {
+            RolePermissionRepository rolePermissionRepository,
+            SimpMessagingTemplate messagingTemplate) {
         this.serverRepository = serverRepository;
         this.serverMemberRepository = serverMemberRepository;
         this.categoryRepository = categoryRepository;
         this.channelRepository = channelRepository;
         this.userRepository = userRepository;
         this.rolePermissionRepository = rolePermissionRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     public ServerResponse createServer(String userId, ServerCreateRequest req) {
@@ -228,6 +232,9 @@ public class ServerService {
 
         target.setRole(newRole);
         serverMemberRepository.save(target);
+
+        // Broadcast event
+        messagingTemplate.convertAndSend("/topic/servers/" + serverId + "/events", (Object) Map.of("type", "ROLE_UPDATED"));
     }
 
     public void kickMember(String executorId, String serverId, String targetUserId) {
@@ -251,9 +258,9 @@ public class ServerService {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only OWNER can kick ADMIN");
         }
 
-        // Mod cannot kick Mod
-        if (target.getRole() == ServerMemberRole.MODERATOR && executor.getRole() == ServerMemberRole.MODERATOR) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "MODERATOR cannot kick MODERATOR");
+        // ADMIN cannot kick ADMIN
+        if (target.getRole() == ServerMemberRole.ADMIN && executor.getRole() == ServerMemberRole.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ADMIN cannot kick another ADMIN");
         }
 
         serverMemberRepository.delete(target);

@@ -2,5 +2,8 @@ package com.example.realtimechat.model;
 
 public enum PresenceStatus {
     ONLINE,
-    OFFLINE
+    OFFLINE,
+    IDLE,
+    DND,
+    INVISIBLE
 }

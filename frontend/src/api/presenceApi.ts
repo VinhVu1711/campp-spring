@@ -1,11 +1,12 @@
 import { http } from "./http";
 
-export type PresenceStatus = "ONLINE" | "OFFLINE";
+export type PresenceStatus = "ONLINE" | "OFFLINE" | "IDLE" | "DND" | "INVISIBLE";
 
 export type PresenceResponse = {
   userId: string;
   username: string;
   status: PresenceStatus;
+  manualStatus?: PresenceStatus;
   lastSeen?: string;
   activityMessage?: string;
 };
@@ -22,4 +23,8 @@ export const presenceApi = {
   /** Cập nhật activity message cá nhân */
   updateActivity: (activityMessage: string): Promise<void> =>
     http("/api/presence/activity", { method: "PUT", body: { activityMessage } }),
+
+  /** Cập nhật trạng thái trực tuyến thủ công */
+  updateStatus: (status: PresenceStatus | null): Promise<void> =>
+    http("/api/presence/status", { method: "PUT", body: { status } }),
 };

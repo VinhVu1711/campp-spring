@@ -10,6 +10,7 @@ import com.example.realtimechat.repository.RolePermissionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -18,10 +19,12 @@ public class RolePermissionService {
 
     private final RolePermissionRepository rolePermissionRepository;
     private final ServerService serverService;
+    private final SimpMessagingTemplate messagingTemplate;
 
-    public RolePermissionService(RolePermissionRepository rolePermissionRepository, ServerService serverService) {
+    public RolePermissionService(RolePermissionRepository rolePermissionRepository, ServerService serverService, SimpMessagingTemplate messagingTemplate) {
         this.rolePermissionRepository = rolePermissionRepository;
         this.serverService = serverService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     /**
@@ -40,7 +43,7 @@ public class RolePermissionService {
         List<RolePermissionsResponse> result = new ArrayList<>();
         // Return all non-OWNER roles; OWNER always has everything
         for (ServerMemberRole role : new ServerMemberRole[] {
-                ServerMemberRole.ADMIN, ServerMemberRole.MODERATOR, ServerMemberRole.MEMBER }) {
+                ServerMemberRole.ADMIN, ServerMemberRole.MEMBER }) {
 
             RolePermissionOverride override = overrideMap.get(role);
             if (override != null) {
@@ -66,10 +69,9 @@ public class RolePermissionService {
     public RolePermissionsResponse updatePermissionsForRole(
             String userId, String serverId, ServerMemberRole targetRole, List<String> permissionNames) {
 
-        ServerMember executor = serverService.requireMember(userId, serverId);
-        if (executor.getRole() != ServerMemberRole.OWNER) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Only OWNER can update role permissions");
-        }
+        // Allow any user with MANAGE_ROLES to update role permissions
+        serverService.requirePermission(userId, serverId, Permission.MANAGE_ROLES);
+        
         if (targetRole == ServerMemberRole.OWNER) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot override OWNER permissions");
         }
@@ -98,6 +100,10 @@ public class RolePermissionService {
 
         List<String> sorted = override.getPermissions().stream()
                 .map(Enum::name).sorted().toList();
+
+        // Broadcast event
+        messagingTemplate.convertAndSend("/topic/servers/" + serverId + "/events", (Object) Map.of("type", "PERMISSIONS_UPDATED"));
+
         return new RolePermissionsResponse(targetRole.name(), sorted, false);
     }
 

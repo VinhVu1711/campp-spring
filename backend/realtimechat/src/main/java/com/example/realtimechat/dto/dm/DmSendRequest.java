@@ -9,6 +9,8 @@ public class DmSendRequest {
     @Size(max = 4000, message = "Message too long")
     private String content;
 
+    private String replyToMessageId;
+
     public DmSendRequest() {
     }
 
@@ -19,4 +21,7 @@ public class DmSendRequest {
     public void setContent(String content) {
         this.content = content;
     }
+
+    public String getReplyToMessageId() { return replyToMessageId; }
+    public void setReplyToMessageId(String replyToMessageId) { this.replyToMessageId = replyToMessageId; }
 }

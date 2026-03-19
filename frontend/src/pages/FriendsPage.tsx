@@ -6,7 +6,7 @@ import {
   type UserSearchResult,
 } from "../api/friendApi";
 import { type PresenceResponse, presenceApi } from "../api/presenceApi";
-import { WsChatClient } from "../api/wsClient";
+import { globalWsClient } from "../api/wsClient";
 import { tokenStorage } from "../auth/tokenStorage";
 import "../styles/app.css";
 
@@ -30,7 +30,6 @@ export default function FriendsPage(props: {
   const [searchError, setSearchError] = useState("");
   const [searching, setSearching] = useState(false);
 
-  const wsRef = useRef<WsChatClient | null>(null);
   const subRef = useRef<StompSubscription | null>(null);
   const presenceSubRef = useRef<StompSubscription | null>(null);
   const currentUserId = tokenStorage.getUserIdFromAccessToken() ?? "";
@@ -67,15 +66,17 @@ export default function FriendsPage(props: {
     if (!currentUserId) return;
 
     const setup = async () => {
-      if (!wsRef.current) wsRef.current = new WsChatClient();
-      try {
-        await wsRef.current.connect({ useSockJS: false });
-      } catch {
-        try { await wsRef.current.connect({ useSockJS: true }); } catch { return; }
+      // Đảm bảo client đã kết nối
+      if (!globalWsClient.connected) {
+        try {
+          await globalWsClient.connect({ useSockJS: false });
+        } catch {
+          try { await globalWsClient.connect({ useSockJS: true }); } catch { return; }
+        }
       }
 
       if (subRef.current) subRef.current.unsubscribe();
-      subRef.current = wsRef.current.subscribe(
+      subRef.current = globalWsClient.subscribe(
         `/user/queue/friend-requests`,
         (_frame) => {
           // Tự động reload data khi có notification mới (friend request / accept)
@@ -85,7 +86,7 @@ export default function FriendsPage(props: {
 
       // Subscribe to public presence updates (Phase 5)
       if (presenceSubRef.current) presenceSubRef.current.unsubscribe();
-      presenceSubRef.current = wsRef.current.subscribe(
+      presenceSubRef.current = globalWsClient.subscribe(
         `/topic/presence`,
         (frame) => {
           try {
@@ -108,8 +109,6 @@ export default function FriendsPage(props: {
     return () => {
       presenceSubRef.current?.unsubscribe();
       subRef.current?.unsubscribe();
-      wsRef.current?.disconnect().catch(() => {});
-      wsRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUserId]);
@@ -191,24 +190,28 @@ export default function FriendsPage(props: {
 
   const presenceBadge = (userId: string) => {
     const p = presenceMap.get(userId);
-    if (!p || p.status === "OFFLINE") {
-      return (
-        <span style={{ color: "#6b7280", fontSize: 12 }}>
-          ● Offline {p?.activityMessage ? `— ${p.activityMessage}` : ''}
-        </span>
-      );
+    const status = p?.status ?? "OFFLINE";
+    const activity = p?.activityMessage ? ` — ${p.activityMessage}` : '';
+
+    switch (status) {
+      case "ONLINE":
+        return <span style={{ color: "#22c55e", fontSize: 12 }}>● Online{activity}</span>;
+      case "IDLE":
+        return <span style={{ color: "#f59e0b", fontSize: 12 }}>● Idle{activity}</span>;
+      case "DND":
+        return <span style={{ color: "#ef4444", fontSize: 12 }}>● Do Not Disturb{activity}</span>;
+      case "INVISIBLE":
+        return <span style={{ color: "#6b7280", fontSize: 12 }}>● Offline{activity}</span>;
+      case "OFFLINE":
+      default:
+        return <span style={{ color: "#6b7280", fontSize: 12 }}>● Offline{activity}</span>;
     }
-    return (
-      <span style={{ color: "#22c55e", fontSize: 12 }}>
-        ● Online {p.activityMessage ? `— ${p.activityMessage}` : ''}
-      </span>
-    );
   };
 
   return (
-    <div className="app-container">
-      <div className="app-card">
-        <div className="app-title">👥 Friends</div>
+    <div style={{ padding: "24px", color: "#DBDEE1" }}>
+      <div>
+        <div className="app-title" style={{ fontSize: "24px", color: "#FFF", marginBottom: "8px" }}>👥 Friends</div>
         <div className="app-sub" style={{ marginBottom: 12 }}>
           Search by username to add friends. Realtime notifications via WebSocket.
         </div>
