@@ -42,11 +42,95 @@ export default function VoiceChannelContent({
   const myVideoRef = useRef<HTMLVideoElement | null>(null);
   const peerRef = useRef<any>(null);
   const callsRef = useRef<Record<string, any>>({});
+  // Track whether PeerJS + WS are fully ready before attempting outgoing calls
+  const peerReadyRef = useRef(false);
 
   // Storage for incoming MediaStreams
   const [remoteStreams, setRemoteStreams] = useState<
     Record<string, MediaStream>
   >({});
+
+  // Helper: call a peer with retry logic. PeerJS may fail if the remote peer
+  // hasn't fully registered on the PeerServer yet.
+  const callPeerWithRetry = (
+    peer: any,
+    targetUserId: string,
+    targetPeerId: string,
+    stream: MediaStream,
+    retries = 5,
+    delayMs = 1200,
+  ) => {
+    // Skip if we already have a call to this user (e.g. from incoming)
+    if (callsRef.current[targetUserId]) return;
+
+    const attempt = (remaining: number) => {
+      // Don't retry if we already got an incoming call from this user
+      if (callsRef.current[targetUserId]) return;
+      // Don't retry if peer was destroyed
+      if (peer.destroyed || peer.disconnected) return;
+
+      console.log(
+        `[PeerJS] Calling ${targetPeerId} (attempt ${retries - remaining + 1}/${retries})`,
+      );
+      try {
+        const call = peer.call(targetPeerId, stream);
+        if (!call) {
+          console.warn(
+            `[PeerJS] Call to ${targetPeerId} returned undefined, ` +
+              (remaining > 0 ? `retrying in ${delayMs}ms...` : "giving up."),
+          );
+          if (remaining > 0) {
+            setTimeout(() => attempt(remaining - 1), delayMs);
+          }
+          return;
+        }
+
+        // Success — register the call
+        callsRef.current[targetUserId] = call;
+
+        call.on("stream", (remoteStream: MediaStream) => {
+          console.log(
+            "[PeerJS] Received stream from outgoing call to:",
+            targetUserId,
+            "Audio:",
+            remoteStream.getAudioTracks().length,
+            "Video:",
+            remoteStream.getVideoTracks().length,
+          );
+          setRemoteStreams((prev) => ({
+            ...prev,
+            [targetUserId]: remoteStream,
+          }));
+        });
+
+        call.on("close", () => {
+          console.log("[PeerJS] Outgoing call closed with:", targetUserId);
+          delete callsRef.current[targetUserId];
+          setRemoteStreams((prev) => {
+            const ns = { ...prev };
+            delete ns[targetUserId];
+            return ns;
+          });
+        });
+
+        call.on("error", (err: any) => {
+          console.error("[PeerJS] Call error with:", targetUserId, err);
+          delete callsRef.current[targetUserId];
+          // Retry on error if we have remaining attempts
+          if (remaining > 0) {
+            setTimeout(() => attempt(remaining - 1), delayMs);
+          }
+        });
+      } catch (err) {
+        console.error("[PeerJS] Failed to initiate call:", err);
+        if (remaining > 0) {
+          setTimeout(() => attempt(remaining - 1), delayMs);
+        }
+      }
+    };
+
+    attempt(retries);
+  };
 
   useEffect(() => {
     let active = true;
@@ -60,8 +144,6 @@ export default function VoiceChannelContent({
         if (active) setErrorMsg(e.message || "Không thể tham gia kênh thoại.");
       }
     };
-
-    join();
 
     // Setup websocket
     const setupWs = async () => {
@@ -86,13 +168,25 @@ export default function VoiceChannelContent({
               setParticipants((prev) => {
                 if (prev.find((p) => p.userId === msg.payload.userId))
                   return prev;
-                const newP = { ...msg.payload, isLateJoiner: true };
-                return [...prev, newP as VoiceParticipantDTO];
+                return [...prev, msg.payload as VoiceParticipantDTO];
               });
             } else if (msg.type === "USER_LEFT") {
+              const leftUserId = msg.senderId;
               setParticipants((prev) =>
-                prev.filter((p) => p.userId !== msg.senderId),
+                prev.filter((p) => p.userId !== leftUserId),
               );
+              // Clean up PeerJS call and remote stream for the user who left
+              if (callsRef.current[leftUserId]) {
+                try {
+                  callsRef.current[leftUserId].close();
+                } catch {}
+                delete callsRef.current[leftUserId];
+              }
+              setRemoteStreams((prev) => {
+                const ns = { ...prev };
+                delete ns[leftUserId];
+                return ns;
+              });
             } else if (msg.type === "STATE_UPDATE") {
               setParticipants((prev) =>
                 prev.map((p) => {
@@ -160,17 +254,39 @@ export default function VoiceChannelContent({
         localPeerRef = peer;
         peerRef.current = peer;
 
-        peer.on("open", (id: string) => {
+        peer.on("open", async (id: string) => {
           if (!active) return;
           console.log("[PeerJS] My peer ID is:", id);
-          setupWs().then(() => join());
+
+          // CRITICAL: Strict sequential order:
+          // 1. Subscribe to STOMP first so we never miss any real-time events
+          await setupWs();
+          // 2. Then join the channel — backend broadcasts USER_JOINED to others
+          await join();
+          // 3. Mark peer as ready — now the second useEffect can start calling
+          peerReadyRef.current = true;
+          // 4. Force the calling useEffect to re-run by bumping participants
+          setParticipants((prev) => [...prev]);
         });
 
         peer.on("call", (call: any) => {
           const callerUserId = call.peer.split("_")[0];
           console.log("[PeerJS] Receiving incoming call from:", callerUserId);
 
-          // Immediately register the incoming call to prevent any reverse overlap
+          // If we already have an outgoing call to this user, close the old one
+          // to prevent duplicate connections
+          if (callsRef.current[callerUserId]) {
+            console.log(
+              "[PeerJS] Already have a call with",
+              callerUserId,
+              "- replacing with incoming",
+            );
+            try {
+              callsRef.current[callerUserId].close();
+            } catch {}
+          }
+
+          // Register the incoming call
           callsRef.current[callerUserId] = call;
 
           if (myStreamRef.current) call.answer(myStreamRef.current);
@@ -191,9 +307,18 @@ export default function VoiceChannelContent({
           });
 
           call.on("close", () => {
-            const callerUserId = call.peer.split("_")[0];
-            console.log("[PeerJS] Call closed with:", callerUserId);
+            console.log("[PeerJS] Incoming call closed with:", callerUserId);
+            delete callsRef.current[callerUserId];
+            setRemoteStreams((prev) => {
+              const ns = { ...prev };
+              delete ns[callerUserId];
+              return ns;
+            });
           });
+        });
+
+        peer.on("error", (err: any) => {
+          console.error("[PeerJS] Peer error:", err);
         });
       } catch (err: any) {
         console.error("[WebRTC] Error getting user media:", err);
@@ -205,8 +330,16 @@ export default function VoiceChannelContent({
 
     return () => {
       active = false;
+      peerReadyRef.current = false;
       if (subRef.current) subRef.current.unsubscribe();
       if (localStreamRef) localStreamRef.getTracks().forEach((t) => t.stop());
+      // Close all active calls
+      Object.values(callsRef.current).forEach((call) => {
+        try {
+          call.close();
+        } catch {}
+      });
+      callsRef.current = {};
       if (localPeerRef) {
         console.log("[PeerJS] Destroying peer on cleanup");
         localPeerRef.destroy();
@@ -216,57 +349,28 @@ export default function VoiceChannelContent({
     };
   }, [channelId, currentUserId]);
 
-  // Effect Trigger các cuộc gọi PeerJS khi có người mới join
+  // Effect: Initiate PeerJS calls to other participants using deterministic tie-breaker.
+  // Only fires when peerReadyRef is true (after PeerJS + WS + join are all complete).
   useEffect(() => {
-    if (!peerRef.current || !myStreamRef.current) return;
+    if (!peerReadyRef.current || !peerRef.current || !myStreamRef.current)
+      return;
     const peer = peerRef.current;
+    const stream = myStreamRef.current;
 
     participants.forEach((p) => {
       if (p.userId === currentUserId) return;
 
-      // HACK: New users joining the room must ALWAYS be the ones calling existing users.
-      // If a user joined AFTER we joined, they will have the isLateJoiner flag.
-      // We MUST NOT call them. We wait for them to call us instead.
-      if ((p as any).isLateJoiner) return;
+      // Deterministic tie-breaker to prevent WebRTC glare:
+      // Only the user with the strictly larger ID string initiates the call.
+      // The other user will wait to receive the incoming call.
+      if (currentUserId < p.userId) return;
+
+      // Already have a call (outgoing or incoming) — skip
+      if (callsRef.current[p.userId]) return;
 
       const targetPeerId = `${p.userId}_${channelId}`;
-      if (!callsRef.current[p.userId]) {
-        console.log("[PeerJS] Initiating call to:", targetPeerId);
-        try {
-          const call = peer.call(targetPeerId, myStreamRef.current);
-          if (!call) {
-            console.error(
-              "[PeerJS] Call returned undefined. Is peer disconnected?",
-              peer.disconnected,
-            );
-            return;
-          }
-
-          call.on("stream", (remoteStream: MediaStream) => {
-            console.log(
-              "[PeerJS] Received stream from outgoing call to:",
-              p.userId,
-              "Audio:",
-              remoteStream.getAudioTracks().length,
-              "Video:",
-              remoteStream.getVideoTracks().length,
-            );
-            setRemoteStreams((prev) => ({ ...prev, [p.userId]: remoteStream }));
-          });
-          call.on("close", () => {
-            console.log("[PeerJS] Outgoing call closed with:", p.userId);
-            setRemoteStreams((prev) => {
-              const ns = { ...prev };
-              delete ns[p.userId];
-              return ns;
-            });
-          });
-
-          callsRef.current[p.userId] = call;
-        } catch (err) {
-          console.error("[PeerJS] Failed to initiate call:", err);
-        }
-      }
+      // Use retry logic — the remote peer may not be registered on PeerServer yet
+      callPeerWithRetry(peer, p.userId, targetPeerId, stream);
     });
   }, [participants, currentUserId, channelId]);
 
