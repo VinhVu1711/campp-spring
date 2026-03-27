@@ -272,7 +272,7 @@ export default function LandingPage({ onStart }: { onStart: () => void }) {
                       <div style={{ width: 24, height: 24, borderRadius: "50%", background: u.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: "#fff" }}>{u.avatar}</div>
                       <div style={{ position: "absolute", bottom: -1, right: -1, width: 8, height: 8, borderRadius: "50%", background: u.status === "online" ? "#34d399" : "#fbbf24", border: "1px solid #181b29" }} />
                     </div>
-                    <span style={{ fontSize: 11, color: "#94a3b8", truncate: true }}>{u.name}</span>
+                    <span style={{ fontSize: 11, color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</span>
                   </div>
                 ))}
               </div>
